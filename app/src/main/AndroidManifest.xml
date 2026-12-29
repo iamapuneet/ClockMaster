@@ -149,6 +149,14 @@
             android:foregroundServiceType="dataSync" />
 
         <service
+            android:name=".services.DeviceWatchMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".services.DeviceWatchNotificationListenerService"
             android:enabled="true"
             android:exported="true"

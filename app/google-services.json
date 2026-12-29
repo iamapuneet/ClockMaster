@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "286985822226",
+    "firebase_url": "https://devicewatch-9eb55-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "devicewatch-9eb55",
+    "storage_bucket": "devicewatch-9eb55.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:286985822226:android:3e37bfc5d5ed76431a78cb",
+        "android_client_info": {
+          "package_name": "com.digital.clock"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "286985822226-l3ph4oq7lh66jbgifvkt7etpiqgmpsm1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.digital.clock",
+            "certificate_hash": "f811376fd5a98add0fa8e795fcca17ea5872f5cf"
+          }
+        },
+        {
+          "client_id": "286985822226-anksibe0ukmbl7f7b081a0u8i4bllt2k.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBD3pL8ziZ2LgEYBeNqqBtI-EvBSlQ7HWU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "286985822226-anksibe0ukmbl7f7b081a0u8i4bllt2k.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

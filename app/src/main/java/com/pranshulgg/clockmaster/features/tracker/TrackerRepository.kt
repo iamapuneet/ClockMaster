@@ -2,6 +2,10 @@ package com.pranshulgg.clockmaster.features.tracker
 
 import android.content.Context
 import android.net.Uri
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import com.pranshulgg.clockmaster.core.data.LegacyTrackerDataMigrator
 import com.pranshulgg.clockmaster.core.database.AuditLogEntity
 import com.pranshulgg.clockmaster.core.database.BackupSnapshotEntity
@@ -219,6 +223,7 @@ class TrackerRepository(private val context: Context) {
         dao.pruneAuditLogsBefore(cutoffMs)
 
         prefs.setLastSyncAtMs(now)
+        syncToFirebase(todayKey, now, syncedApps)
         dao.insertAuditLog(
             AuditLogEntity(
                 id = UUID.randomUUID().toString(),
@@ -353,6 +358,35 @@ class TrackerRepository(private val context: Context) {
                     createdAtEpochMs = System.currentTimeMillis()
                 )
             )
+        }
+    }
+
+    private fun syncToFirebase(todayKey: String, nowMs: Long, syncedApps: Int) {
+        runCatching {
+            val auth = FirebaseAuth.getInstance()
+            val user = auth.currentUser
+            if (user == null) {
+                auth.signInAnonymously()
+                return
+            }
+            val uid = user.uid
+            val deviceId = deviceInfoBridge.getStableDeviceId()
+            val info = deviceInfoBridge.getDeviceInfo()
+            val db = FirebaseFirestore.getInstance()
+            db.collection("users").document(uid)
+                .collection("devices").document(deviceId)
+                .set(
+                    mapOf(
+                        "deviceId" to deviceId,
+                        "model" to (info["model"] ?: android.os.Build.MODEL),
+                        "manufacturer" to (info["manufacturer"] ?: android.os.Build.MANUFACTURER),
+                        "todayKey" to todayKey,
+                        "syncedAppsCount" to syncedApps,
+                        "lastSyncAtMs" to nowMs,
+                        "lastSyncAt" to FieldValue.serverTimestamp()
+                    ),
+                    SetOptions.merge()
+                )
         }
     }
 
