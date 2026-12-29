@@ -74,6 +74,9 @@ import androidx.compose.ui.unit.sp
 import com.pranshulgg.clockmaster.AnalogClockComposable
 import com.pranshulgg.clockmaster.R
 import com.pranshulgg.clockmaster.helpers.PreferencesHelper
+import com.pranshulgg.clockmaster.helpers.calculateClockHandAngles
+import com.pranshulgg.clockmaster.helpers.clockHandEndOffset
+import com.pranshulgg.clockmaster.helpers.rememberClockMillis
 import com.pranshulgg.clockmaster.models.TimezoneViewModel
 import com.pranshulgg.clockmaster.roomDB.Timezone
 import com.pranshulgg.clockmaster.ui.components.ClockDisplayText
@@ -99,13 +102,8 @@ fun WorldClockScreen(viewModel: TimezoneViewModel) {
     var use24HourFormat by remember { mutableStateOf(PreferencesHelper.getBool("is24hr") ?: false) }
 
     val useAnalog by remember { mutableStateOf(PreferencesHelper.getString("WorldClockStyle") == "Analog") }
-    val currentTime by produceState(initialValue = System.currentTimeMillis()) {
-        while (true) {
-            val now = System.currentTimeMillis()
-            value = now
-            delay(1000 - (now % 1000))
-        }
-    }
+    val showSeconds = remember { PreferencesHelper.getBool("showClockSeconds") ?: false }
+    val currentTime by rememberClockMillis(includeSeconds = showSeconds)
 
     val formatter =
         remember { DateTimeFormatter.ofPattern(if (use24HourFormat) "HH:mm" else "hh:mm a") }
@@ -395,7 +393,7 @@ fun AnalogWorldClock(
                     val cal = Calendar.getInstance().apply { timeInMillis = currentMillis }
                     val seconds = cal.get(Calendar.SECOND)
                     val minutes = cal.get(Calendar.MINUTE)
-                    val hours12 = cal.get(Calendar.HOUR)
+                    val hours24 = cal.get(Calendar.HOUR_OF_DAY)
 
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val radius = size.minDimension / 2f * 0.88f
@@ -418,19 +416,9 @@ fun AnalogWorldClock(
                     val tickStroke = 3f
                     for (i in 0 until 12) {
                         val angleDeg = i * 30f
-                        val angleRad = Math.toRadians(angleDeg.toDouble())
-                        val outer = Offset(
-                            x = center.x + (radius * kotlin.math.sin(angleRad)).toFloat(),
-                            y = center.y - (radius * kotlin.math.cos(angleRad)).toFloat()
-                        )
-                        val inner = Offset(
-                            x = center.x + ((radius - (if (i % 3 == 0) longTickLength else tickLength)) * kotlin.math.sin(
-                                angleRad
-                            )).toFloat(),
-                            y = center.y - ((radius - (if (i % 3 == 0) longTickLength else tickLength)) * kotlin.math.cos(
-                                angleRad
-                            )).toFloat()
-                        )
+                        val outer = clockHandEndOffset(center, radius, angleDeg)
+                        val innerRadius = radius - (if (i % 3 == 0) longTickLength else tickLength)
+                        val inner = clockHandEndOffset(center, innerRadius, angleDeg)
                         drawLine(
                             color = Color.Transparent,
                             start = inner,
@@ -440,48 +428,32 @@ fun AnalogWorldClock(
                         )
                     }
 
-                    val minuteFraction = minutes + seconds / 60f
-                    val hourFraction = (hours12 % 12) + minuteFraction / 60f
+                    val angles = calculateClockHandAngles(hour = hours24, minute = minutes)
 
-                    val minuteAngleDeg = minuteFraction * 6f
-                    val hourAngleDeg = hourFraction * 30f
-
-                    val hourLength = radius * if (variantSmall) 0.4f else 0.5f
-                    val hourAngleRad = Math.toRadians(hourAngleDeg.toDouble())
-                    val hourEnd = Offset(
-                        x = center.x + (hourLength * kotlin.math.sin(hourAngleRad)).toFloat(),
-                        y = center.y - (hourLength * kotlin.math.cos(hourAngleRad)).toFloat()
-                    )
+                    val hourLength = radius * 0.50f
+                    val hourEnd = clockHandEndOffset(center, hourLength, angles.hourAngleDegrees)
                     drawLine(
                         color = colorScheme.secondary,
                         start = center,
                         end = hourEnd,
-                        strokeWidth = if (variantSmall) 20f else 26f,
+                        strokeWidth = if (variantSmall) 20f else 28f,
                         cap = StrokeCap.Round
                     )
 
-                    val minuteLength = radius * if (variantSmall) 0.6f else 0.7f
-                    val minuteAngleRad = Math.toRadians(minuteAngleDeg.toDouble())
-                    val minuteEnd = Offset(
-                        x = center.x + (minuteLength * kotlin.math.sin(minuteAngleRad)).toFloat(),
-                        y = center.y - (minuteLength * kotlin.math.cos(minuteAngleRad)).toFloat()
-                    )
+                    val minuteLength = radius * 0.75f
+                    val minuteEnd = clockHandEndOffset(center, minuteLength, angles.minuteAngleDegrees)
                     drawLine(
                         color = colorScheme.primary,
                         start = center,
                         end = minuteEnd,
-                        strokeWidth = if (variantSmall) 20f else 26f,
+                        strokeWidth = if (variantSmall) 10f else 14f,
                         cap = StrokeCap.Round
                     )
 
                     if (showSecondHand) {
                         val secondAngleDeg = seconds * 6f
-                        val secondAngleRad = Math.toRadians(secondAngleDeg.toDouble())
                         val secondLength = radius * if (variantSmall) 0.85f else 0.88f
-                        val secondEnd = Offset(
-                            x = center.x + (secondLength * kotlin.math.sin(secondAngleRad)).toFloat(),
-                            y = center.y - (secondLength * kotlin.math.cos(secondAngleRad)).toFloat()
-                        )
+                        val secondEnd = clockHandEndOffset(center, secondLength, secondAngleDeg)
 
                         drawLine(
                             color = Color.Transparent,
