@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.pranshulgg.clockmaster.R
+import com.pranshulgg.clockmaster.features.tracker.ui.TrackerRoutes
 import com.pranshulgg.clockmaster.helpers.PreferencesHelper
 import com.pranshulgg.clockmaster.ui.components.SettingSection
 import com.pranshulgg.clockmaster.ui.components.SettingTile
@@ -116,6 +117,29 @@ fun SettingsPage(navController: NavController) {
                             leading = { SettingsTileIcon(R.drawable.nest_clock_farsight_analog_filled) },
                             onClick = {
                                 navController.navigate("OpenPomodoroSettingScreen")
+                            }
+                        ),
+                    )
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                SettingSection(
+                    tiles = listOf(
+                        SettingTile.ActionTile(
+                            title = "Personal Tracker",
+                            description = "App usage, wellbeing, sensors & backups",
+                            leading = { SettingsTileIcon(R.drawable.info_filled) },
+                            onClick = {
+                                navController.navigate(TrackerRoutes.DASHBOARD)
+                            }
+                        ),
+                        SettingTile.ActionTile(
+                            title = "Tracker Permissions",
+                            description = "Usage access, accessibility & protection",
+                            leading = { SettingsTileIcon(R.drawable.settings_filled) },
+                            onClick = {
+                                navController.navigate(TrackerRoutes.PERMISSIONS)
                             }
                         ),
                     )

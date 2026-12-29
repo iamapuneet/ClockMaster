@@ -28,6 +28,20 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.pranshulgg.clockmaster.features.tracker.TrackerViewModel
+import com.pranshulgg.clockmaster.features.tracker.ui.ActivityHistoryScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.AppUsageScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.BrowserUsageScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.ConnectivityScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.DeletionProtectionScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.PermissionsScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.PrivacyScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.ReportsScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.SensorsScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.ShortFormScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.TrackerDashboardScreen
+import com.pranshulgg.clockmaster.features.tracker.ui.TrackerRoutes
+import com.pranshulgg.clockmaster.features.tracker.ui.TrackerSettingsScreen
 import com.pranshulgg.clockmaster.helpers.KeepScreenOnEffect
 import com.pranshulgg.clockmaster.helpers.PreferencesHelper
 import com.pranshulgg.clockmaster.helpers.SnackbarManager
@@ -103,6 +117,7 @@ class MainActivity : ComponentActivity() {
             val timezoneviewModel: TimezoneViewModel = viewModel(
                 factory = TimezoneViewModelFactory(repository)
             )
+            val trackerViewModel: TrackerViewModel = viewModel()
 
             LaunchedEffect(Unit) {
                 SnackbarManager.init(snackbarHostState, scope)
@@ -285,6 +300,42 @@ class MainActivity : ComponentActivity() {
                         PomodoroScreen(
                             navController = navController
                         )
+                    }
+                    composable(TrackerRoutes.DASHBOARD) {
+                        TrackerDashboardScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.APP_USAGE) {
+                        AppUsageScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.BROWSER_USAGE) {
+                        BrowserUsageScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.ACTIVITY_HISTORY) {
+                        ActivityHistoryScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.REPORTS) {
+                        ReportsScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.SHORT_FORM) {
+                        ShortFormScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.SENSORS) {
+                        SensorsScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.CONNECTIVITY) {
+                        ConnectivityScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.PERMISSIONS) {
+                        PermissionsScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.PRIVACY) {
+                        PrivacyScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.PROTECTION) {
+                        DeletionProtectionScreen(navController, trackerViewModel)
+                    }
+                    composable(TrackerRoutes.SETTINGS) {
+                        TrackerSettingsScreen(navController, trackerViewModel)
                     }
                 }
             }

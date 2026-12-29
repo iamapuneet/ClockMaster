@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Clock Master</string>
+    <string name="accessibility_service_description">Browser URL History: When explicitly enabled by the device owner, records only visited website URLs from supported browser address bars for personal usage analytics. Does not read passwords, messages, or non-browser apps.</string>
+    <string name="shortform_accessibility_description">Short-Form Wellbeing: When explicitly enabled, detects only whether YouTube Shorts or Instagram Reels feed is active to measure short-video time and enforce your configured limits. Does not store captions, messages, or screenshots.</string>
 </resources>
