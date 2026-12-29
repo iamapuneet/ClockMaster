@@ -197,12 +197,13 @@ class TrackerRepository(private val context: Context) {
         if (queuedUrls.isNotEmpty()) {
             val visits = queuedUrls.mapNotNull { row ->
                 val url = row["url"]?.toString() ?: return@mapNotNull null
-                val visitedAt = (row["visitedAtEpochMs"] as? Number)?.toLong() ?: now
-                val domain = runCatching { Uri.parse(url).host.orEmpty() }.getOrDefault("")
+                val visitedAt = (row["visitedAtMs"] as? Number)?.toLong() ?: now
+                val domain = row["domain"]?.toString()?.ifBlank { null }
+                    ?: runCatching { Uri.parse(url).host.orEmpty() }.getOrDefault("")
                 BrowserVisitEntity(
                     id = "${visitedAt}_${url.hashCode()}",
                     dateKey = formatDateKey(visitedAt),
-                    browserPackage = row["browserPackage"]?.toString() ?: "",
+                    browserPackage = row["packageName"]?.toString() ?: "",
                     browserName = row["browserName"]?.toString() ?: "Browser",
                     url = url,
                     domain = domain,

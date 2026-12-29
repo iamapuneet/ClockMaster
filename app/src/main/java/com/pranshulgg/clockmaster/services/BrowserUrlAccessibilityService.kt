@@ -4,13 +4,15 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
-import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -18,18 +20,19 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * User-enabled AccessibilityService scoped strictly to supported browser packages
- * and their address-bar view IDs. Never reads passwords, messages, or non-browser apps.
+ * User-enabled AccessibilityService with dynamic browser discovery & configurable URL bar view IDs.
+ * Never reads passwords, messages, or non-browser apps.
  */
 class BrowserUrlAccessibilityService : AccessibilityService() {
 
     companion object {
-        private const val TAG = "DeviceWatchUrl"
+        private const val TAG = "ClockMasterUrl"
         private const val PREFS_NAME = "devicewatch_browser_urls"
         private const val KEY_QUEUE = "url_events_json"
+        private const val KEY_DYNAMIC_RULES = "dynamic_browser_rules_json"
         private const val MAX_QUEUE_SIZE = 100
 
-        private val BROWSER_URL_VIEW_IDS = mapOf(
+        private val DEFAULT_URL_VIEW_IDS = mapOf(
             "com.android.chrome" to listOf("com.android.chrome:id/url_bar"),
             "com.chrome.beta" to listOf("com.chrome.beta:id/url_bar"),
             "com.chrome.dev" to listOf("com.chrome.dev:id/url_bar"),
@@ -47,7 +50,7 @@ class BrowserUrlAccessibilityService : AccessibilityService() {
             "com.kiwibrowser.browser" to listOf("com.kiwibrowser.browser:id/url_bar")
         )
 
-        private val BROWSER_DISPLAY_NAMES = mapOf(
+        private val DEFAULT_DISPLAY_NAMES = mapOf(
             "com.android.chrome" to "Chrome",
             "com.chrome.beta" to "Chrome Beta",
             "com.chrome.dev" to "Chrome Dev",
@@ -61,6 +64,98 @@ class BrowserUrlAccessibilityService : AccessibilityService() {
             "com.vivaldi.browser" to "Vivaldi",
             "com.kiwibrowser.browser" to "Kiwi Browser"
         )
+
+        private val FALLBACK_VIEW_ID_SUFFIXES = listOf(
+            "url_bar",
+            "location_bar_edit_text",
+            "url_field",
+            "omnibarTextInput",
+            "mozac_browser_toolbar_url_view",
+            "url_bar_title",
+            "search_box_text"
+        )
+
+        /**
+         * Saves dynamically fetched browser rules (e.g. from Firestore app_config/browser_rules).
+         */
+        fun saveDynamicRules(context: Context, rulesJson: String) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_DYNAMIC_RULES, rulesJson)
+                .apply()
+        }
+
+        private fun loadDynamicRules(context: Context): Pair<Map<String, List<String>>, Map<String, String>> {
+            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_DYNAMIC_RULES, null)
+                ?: return emptyMap<String, List<String>>() to emptyMap()
+            return runCatching {
+                val root = JSONObject(raw)
+                val viewIdsObj = root.optJSONObject("viewIds")
+                val namesObj = root.optJSONObject("displayNames")
+                val viewMap = mutableMapOf<String, List<String>>()
+                if (viewIdsObj != null) {
+                    val keys = viewIdsObj.keys()
+                    while (keys.hasNext()) {
+                        val pkg = keys.next()
+                        val arr = viewIdsObj.optJSONArray(pkg) ?: continue
+                        viewMap[pkg] = List(arr.length()) { i -> arr.optString(i) }.filter { it.isNotBlank() }
+                    }
+                }
+                val nameMap = mutableMapOf<String, String>()
+                if (namesObj != null) {
+                    val keys = namesObj.keys()
+                    while (keys.hasNext()) {
+                        val pkg = keys.next()
+                        val label = namesObj.optString(pkg)
+                        if (label.isNotBlank()) nameMap[pkg] = label
+                    }
+                }
+                viewMap to nameMap
+            }.getOrDefault(emptyMap<String, List<String>>() to emptyMap())
+        }
+
+        /**
+         * Discovers all installed browsers via PackageManager and merges them with built-in + remote rules.
+         */
+        fun resolveInstalledBrowsers(context: Context): Map<String, Pair<String, List<String>>> {
+            val (remoteViewIds, remoteNames) = loadDynamicRules(context)
+            val result = linkedMapOf<String, Pair<String, List<String>>>()
+
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PackageManager.MATCH_ALL
+            } else {
+                PackageManager.MATCH_DEFAULT_ONLY
+            }
+            val resolved = runCatching { pm.queryIntentActivities(intent, flags) }.getOrDefault(emptyList())
+            for (ri in resolved) {
+                val pkg = ri.activityInfo?.packageName ?: continue
+                if (pkg == context.packageName) continue
+                val appLabel = runCatching { ri.loadLabel(pm).toString() }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: remoteNames[pkg]
+                    ?: DEFAULT_DISPLAY_NAMES[pkg]
+                    ?: pkg
+                val viewIds = remoteViewIds[pkg]
+                    ?: DEFAULT_URL_VIEW_IDS[pkg]
+                    ?: FALLBACK_VIEW_ID_SUFFIXES.map { "$pkg:id/$it" }
+                result[pkg] = appLabel to viewIds
+            }
+
+            // Include any explicitly configured packages not returned by queryIntentActivities
+            (DEFAULT_URL_VIEW_IDS.keys + remoteViewIds.keys).forEach { pkg ->
+                if (!result.containsKey(pkg)) {
+                    val label = remoteNames[pkg] ?: DEFAULT_DISPLAY_NAMES[pkg] ?: pkg
+                    val viewIds = remoteViewIds[pkg] ?: DEFAULT_URL_VIEW_IDS[pkg].orEmpty()
+                    if (viewIds.isNotEmpty()) {
+                        result[pkg] = label to viewIds
+                    }
+                }
+            }
+            return result
+        }
 
         fun isEnabled(context: Context): Boolean {
             val expected = ComponentName(context, BrowserUrlAccessibilityService::class.java)
@@ -137,38 +232,33 @@ class BrowserUrlAccessibilityService : AccessibilityService() {
             }
             return list
         }
-
-        @Synchronized
-        fun removeSyncedUrls(context: Context, syncedTimestamps: Set<Long>) {
-            if (syncedTimestamps.isEmpty()) return
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val raw = prefs.getString(KEY_QUEUE, null) ?: return
-            val arr = try {
-                JSONArray(raw)
-            } catch (_: Exception) {
-                return
-            }
-            val remaining = JSONArray()
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                if (!syncedTimestamps.contains(obj.optLong("visitedAtMs"))) {
-                    remaining.put(obj)
-                }
-            }
-            if (remaining.length() == 0) {
-                prefs.edit().remove(KEY_QUEUE).apply()
-            } else {
-                prefs.edit().putString(KEY_QUEUE, remaining.toString()).apply()
-            }
-        }
     }
 
+    private var browserMap: Map<String, Pair<String, List<String>>> = emptyMap()
     private var lastUrl: String? = null
     private var lastRecordedAtMs: Long = 0L
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        refreshDynamicBrowserScope()
+    }
+
+    private fun refreshDynamicBrowserScope() {
+        browserMap = resolveInstalledBrowsers(applicationContext)
+        runCatching {
+            val info = serviceInfo ?: return
+            info.packageNames = browserMap.keys.toTypedArray()
+            serviceInfo = info
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
-        val viewIds = BROWSER_URL_VIEW_IDS[pkg] ?: return
+        if (browserMap.isEmpty()) {
+            refreshDynamicBrowserScope()
+        }
+        val entry = browserMap[pkg] ?: return
+        val viewIds = entry.second
         val root = rootInActiveWindow ?: return
 
         try {
@@ -178,13 +268,12 @@ class BrowserUrlAccessibilityService : AccessibilityService() {
                 for (node in nodes) {
                     try {
                         if (node.isPassword || node.isFocused) {
-                            // Never record while user is typing in the bar or if marked password
                             continue
                         }
                         val text = node.text?.toString()?.trim() ?: continue
                         val normalized = normalizeUrl(text) ?: continue
                         val windowTitle = root.window?.title?.toString()?.trim() ?: ""
-                        recordUrl(pkg, normalized, windowTitle)
+                        recordUrl(pkg, entry.first, normalized, windowTitle)
                         return
                     } finally {
                         @Suppress("DEPRECATION")
@@ -220,7 +309,7 @@ class BrowserUrlAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun recordUrl(pkg: String, url: String, pageTitle: String = "") {
+    private fun recordUrl(pkg: String, browserName: String, url: String, pageTitle: String = "") {
         val now = System.currentTimeMillis()
         if (url == lastUrl && (now - lastRecordedAtMs) < 5000) return
         lastUrl = url
@@ -247,7 +336,7 @@ class BrowserUrlAccessibilityService : AccessibilityService() {
             put("domain", domain)
             put("pageTitle", pageTitle)
             put("packageName", pkg)
-            put("browserName", BROWSER_DISPLAY_NAMES[pkg] ?: pkg)
+            put("browserName", browserName)
             put("date", dateStr)
             put("visitedAtMs", now)
         }
@@ -261,4 +350,3 @@ class BrowserUrlAccessibilityService : AccessibilityService() {
         // No persistent state to interrupt.
     }
 }
-
