@@ -124,14 +124,6 @@ fun DropdownMenu(navController: NavController) {
             leadingIcon = { DropDownMenuIcon(R.drawable.settings_filled) }
         )
         DropdownMenuItem(
-            text = { DropDownMenuText("About") },
-            onClick = {
-                expanded = false
-                navController.navigate("OpenAboutScreen")
-            },
-            leadingIcon = { DropDownMenuIcon(R.drawable.info_filled) }
-        )
-        DropdownMenuItem(
             text = { DropDownMenuText("Pomodoro") },
             onClick = {
                 expanded = false
