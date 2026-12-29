@@ -127,19 +127,11 @@ fun SettingsPage(navController: NavController) {
                 SettingSection(
                     tiles = listOf(
                         SettingTile.ActionTile(
-                            title = "Personal Tracker",
-                            description = "App usage, wellbeing, sensors & backups",
-                            leading = { SettingsTileIcon(R.drawable.info_filled) },
-                            onClick = {
-                                navController.navigate(TrackerRoutes.DASHBOARD)
-                            }
-                        ),
-                        SettingTile.ActionTile(
-                            title = "Tracker Permissions",
-                            description = "Usage access, accessibility & protection",
+                            title = "Tracker Settings",
+                            description = "Permissions, privacy, backups & protection",
                             leading = { SettingsTileIcon(R.drawable.settings_filled) },
                             onClick = {
-                                navController.navigate(TrackerRoutes.PERMISSIONS)
+                                navController.navigate(TrackerRoutes.SETTINGS)
                             }
                         ),
                     )

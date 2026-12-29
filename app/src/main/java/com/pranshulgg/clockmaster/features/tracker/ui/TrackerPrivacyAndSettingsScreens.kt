@@ -13,16 +13,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -36,12 +36,16 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,12 +56,22 @@ import androidx.navigation.NavController
 import com.pranshulgg.clockmaster.features.tracker.TrackerViewModel
 
 @Composable
-fun PermissionsScreen(
+fun TrackerSettingsScreen(
     navController: NavController,
     viewModel: TrackerViewModel
 ) {
     val state by viewModel.uiState.collectAsState()
     val perms = state.permissions
+    val phone = state.phoneDataSummary
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.statusMessage) {
+        val msg = state.statusMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearStatusMessage()
+        }
+    }
 
     val runtimeLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -71,7 +85,7 @@ fun PermissionsScreen(
         viewModel.refreshHardware()
     }
 
-    val items: List<Triple<String, Boolean, () -> Unit>> = listOf(
+    val permissionItems: List<Triple<String, Boolean, () -> Unit>> = listOf(
         Triple("Usage Access (App & Browser stats)", perms.usageAccess) {
             viewModel.permissionManager.openUsageAccessSettings(); Unit
         },
@@ -110,7 +124,10 @@ fun PermissionsScreen(
             )
             Unit
         },
-        Triple("Phone, Contacts, Call Log & SMS", perms.phoneState && perms.contacts && perms.callLog && perms.sms) {
+        Triple(
+            "Phone, Contacts, Call Log & SMS",
+            perms.phoneState && perms.contacts && perms.callLog && perms.sms
+        ) {
             runtimeLauncher.launch(
                 arrayOf(
                     Manifest.permission.READ_PHONE_STATE,
@@ -127,14 +144,23 @@ fun PermissionsScreen(
         }
     )
 
+    val retentionOptions = listOf(30, 90, 180, 365)
+    val installedCount = state.installedApps.count { it.status == "installed" }
+    val missingCount = state.installedApps.count { it.status == "missing" }
+    val reinstalledCount = state.installedApps.count { it.status == "reinstalled" }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TrackerTopBar(
-                title = "Permissions",
-                subtitle = "${perms.grantedCount} of ${perms.totalCount} capabilities ready",
+                title = "Tracker Settings",
+                subtitle = "Permissions, privacy, backups & protection",
                 onBack = { navController.popBackStack() },
                 actions = {
+                    IconButton(onClick = { viewModel.syncNow() }) {
+                        Icon(Icons.Rounded.Sync, contentDescription = "Sync now")
+                    }
                     IconButton(onClick = { viewModel.refreshHardware() }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Refresh")
                     }
@@ -149,7 +175,11 @@ fun PermissionsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // 1. Permissions & Setup Progress
             item {
+                TrackerSectionHeader(
+                    title = "Permissions (${perms.grantedCount}/${perms.totalCount})"
+                )
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
@@ -180,60 +210,41 @@ fun PermissionsScreen(
                 }
             }
 
-            items(items) { (label, granted, onGrant) ->
+            item {
                 Card(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                     )
                 ) {
-                    ListItem(
-                        leadingContent = {
-                            Icon(
-                                imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
-                                contentDescription = null,
-                                tint = if (granted) Color(0xFF16A34A) else Color(0xFFD97706)
+                    Column {
+                        permissionItems.forEachIndexed { idx, (label, granted, onGrant) ->
+                            if (idx > 0) HorizontalDivider()
+                            ListItem(
+                                leadingContent = {
+                                    Icon(
+                                        imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                                        contentDescription = null,
+                                        tint = if (granted) Color(0xFF16A34A) else Color(0xFFD97706)
+                                    )
+                                },
+                                headlineContent = { Text(label) },
+                                supportingContent = {
+                                    Text(if (granted) "Granted" else "Tap Grant to configure")
+                                },
+                                trailingContent = {
+                                    if (!granted) {
+                                        TextButton(onClick = onGrant) { Text("Grant") }
+                                    }
+                                }
                             )
-                        },
-                        headlineContent = { Text(label) },
-                        supportingContent = { Text(if (granted) "Granted" else "Tap Grant to configure") },
-                        trailingContent = {
-                            if (!granted) {
-                                TextButton(onClick = onGrant) { Text("Grant") }
-                            }
                         }
-                    )
+                    }
                 }
             }
-        }
-    }
-}
 
-@Composable
-fun PrivacyScreen(
-    navController: NavController,
-    viewModel: TrackerViewModel
-) {
-    val state by viewModel.uiState.collectAsState()
-    val retentionOptions = listOf(30, 90, 180, 365)
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        topBar = {
-            TrackerTopBar(
-                title = "Privacy & Data",
-                subtitle = "Consent, retention & local backups",
-                onBack = { navController.popBackStack() }
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+            // 2. Privacy, Retention & Backup
+            item { TrackerSectionHeader(title = "Privacy, Retention & Backup") }
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -333,43 +344,9 @@ fun PrivacyScreen(
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-fun DeletionProtectionScreen(
-    navController: NavController,
-    viewModel: TrackerViewModel
-) {
-    val state by viewModel.uiState.collectAsState()
-    val adminLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        viewModel.refreshHardware()
-    }
-
-    val installedCount = state.installedApps.count { it.status == "installed" }
-    val missingCount = state.installedApps.count { it.status == "missing" }
-    val reinstalledCount = state.installedApps.count { it.status == "reinstalled" }
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        topBar = {
-            TrackerTopBar(
-                title = "Protection & Inventory",
-                subtitle = "Device Admin & app inventory audit",
-                onBack = { navController.popBackStack() }
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+            // 3. Protection & App Inventory
+            item { TrackerSectionHeader(title = "Protection & App Inventory") }
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -382,11 +359,11 @@ fun DeletionProtectionScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Security,
                                 contentDescription = null,
-                                tint = if (state.permissions.deviceAdminActive) Color(0xFF16A34A) else Color(0xFFD97706)
+                                tint = if (perms.deviceAdminActive) Color(0xFF16A34A) else Color(0xFFD97706)
                             )
-                            Spacer(Modifier.padding(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
-                                text = if (state.permissions.deviceAdminActive) {
+                                text = if (perms.deviceAdminActive) {
                                     "Device Admin Guard Active"
                                 } else {
                                     "Device Admin Guard Inactive"
@@ -397,12 +374,12 @@ fun DeletionProtectionScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Protects Clock Master against accidental uninstallation. You can disable it anytime here.",
+                            text = "Inventory: $installedCount installed · $missingCount missing · $reinstalledCount reinstalled",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(12.dp))
-                        if (state.permissions.deviceAdminActive) {
+                        if (perms.deviceAdminActive) {
                             OutlinedButton(onClick = {
                                 viewModel.permissionManager.deactivateDeviceAdmin()
                                 viewModel.refreshHardware()
@@ -420,31 +397,8 @@ fun DeletionProtectionScreen(
                 }
             }
 
-            item {
-                TrackerSectionHeader(title = "Installed App Inventory")
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    )
-                ) {
-                    ListItem(
-                        headlineContent = { Text("$installedCount installed · $missingCount missing · $reinstalledCount reinstalled") },
-                        supportingContent = { Text("Automatically compared on every diagnostics sync") }
-                    )
-                }
-            }
-
-            item { TrackerSectionHeader(title = "Soft-Delete & Removal Events") }
-            if (state.deletionEvents.isEmpty()) {
-                item {
-                    TrackerEmptyState(
-                        icon = Icons.Rounded.Security,
-                        title = "No removal events recorded",
-                        subtitle = "App uninstalls or soft-deleted items appear here for recovery."
-                    )
-                }
-            } else {
+            if (state.deletionEvents.isNotEmpty()) {
+                item { TrackerSectionHeader(title = "Soft-Delete & Removal Events") }
                 items(state.deletionEvents, key = { it.id }) { event ->
                     Card(
                         shape = RoundedCornerShape(16.dp),
@@ -468,84 +422,8 @@ fun DeletionProtectionScreen(
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-fun TrackerSettingsScreen(
-    navController: NavController,
-    viewModel: TrackerViewModel
-) {
-    val state by viewModel.uiState.collectAsState()
-    val phone = state.phoneDataSummary
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        topBar = {
-            TrackerTopBar(
-                title = "Tracker Settings",
-                subtitle = "Permissions, backup & protection",
-                onBack = { navController.popBackStack() }
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    )
-                ) {
-                    Column {
-                        ListItem(
-                            leadingContent = { Icon(Icons.Rounded.AdminPanelSettings, null) },
-                            headlineContent = { Text("Permissions") },
-                            supportingContent = {
-                                Text("${state.permissions.grantedCount}/${state.permissions.totalCount} granted")
-                            },
-                            modifier = Modifier.clip(RoundedCornerShape(16.dp)),
-                            trailingContent = {
-                                TextButton(onClick = { navController.navigate(TrackerRoutes.PERMISSIONS) }) {
-                                    Text("Open")
-                                }
-                            }
-                        )
-                        HorizontalDivider()
-                        ListItem(
-                            leadingContent = { Icon(Icons.Rounded.PrivacyTip, null) },
-                            headlineContent = { Text("Privacy, Retention & Backups") },
-                            supportingContent = { Text("Retention: ${state.settings.retentionDays} days · ${state.backupSnapshots.size} backups") },
-                            trailingContent = {
-                                TextButton(onClick = { navController.navigate(TrackerRoutes.PRIVACY) }) {
-                                    Text("Open")
-                                }
-                            }
-                        )
-                        HorizontalDivider()
-                        ListItem(
-                            leadingContent = { Icon(Icons.Rounded.Security, null) },
-                            headlineContent = { Text("Protection & App Inventory") },
-                            supportingContent = {
-                                Text(if (state.permissions.deviceAdminActive) "Device Admin active" else "Device Admin inactive")
-                            },
-                            trailingContent = {
-                                TextButton(onClick = { navController.navigate(TrackerRoutes.PROTECTION) }) {
-                                    Text("Open")
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-
+            // 4. Device & Phone Diagnostics Summary
             item {
                 TrackerSectionHeader(title = "Device & Phone Diagnostics Summary")
                 Card(
@@ -574,6 +452,7 @@ fun TrackerSettingsScreen(
                         )
                     }
                 }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }

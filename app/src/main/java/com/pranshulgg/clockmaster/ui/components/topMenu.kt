@@ -35,7 +35,6 @@ import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import com.pranshulgg.clockmaster.R
 import com.pranshulgg.clockmaster.ScreenSaverActivity
-import com.pranshulgg.clockmaster.features.tracker.ui.TrackerRoutes
 import com.pranshulgg.clockmaster.services.StopwatchForegroundService
 import com.pranshulgg.clockmaster.utils.Radius
 
@@ -131,14 +130,6 @@ fun DropdownMenu(navController: NavController) {
                 navController.navigate("OpenAboutScreen")
             },
             leadingIcon = { DropDownMenuIcon(R.drawable.info_filled) }
-        )
-        DropdownMenuItem(
-            text = { DropDownMenuText("Personal Tracker") },
-            onClick = {
-                expanded = false
-                navController.navigate(TrackerRoutes.DASHBOARD)
-            },
-            leadingIcon = { DropDownMenuIcon(R.drawable.schedule_filled) }
         )
         DropdownMenuItem(
             text = { DropDownMenuText("Pomodoro") },

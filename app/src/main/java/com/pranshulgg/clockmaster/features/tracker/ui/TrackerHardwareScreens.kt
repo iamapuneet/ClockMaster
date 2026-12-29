@@ -269,7 +269,7 @@ fun SensorsScreen(
                         text = "Activity Recognition permission needed for hardware step counting. Grant it in Permissions.",
                         accentColor = Color(0xFFD97706),
                         icon = Icons.Rounded.DirectionsWalk,
-                        onClick = { navController.navigate(TrackerRoutes.PERMISSIONS) }
+                        onClick = { navController.navigate(TrackerRoutes.SETTINGS) }
                     )
                 }
             }

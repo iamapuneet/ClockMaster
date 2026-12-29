@@ -33,13 +33,9 @@ import com.pranshulgg.clockmaster.features.tracker.ui.ActivityHistoryScreen
 import com.pranshulgg.clockmaster.features.tracker.ui.AppUsageScreen
 import com.pranshulgg.clockmaster.features.tracker.ui.BrowserUsageScreen
 import com.pranshulgg.clockmaster.features.tracker.ui.ConnectivityScreen
-import com.pranshulgg.clockmaster.features.tracker.ui.DeletionProtectionScreen
-import com.pranshulgg.clockmaster.features.tracker.ui.PermissionsScreen
-import com.pranshulgg.clockmaster.features.tracker.ui.PrivacyScreen
 import com.pranshulgg.clockmaster.features.tracker.ui.ReportsScreen
 import com.pranshulgg.clockmaster.features.tracker.ui.SensorsScreen
 import com.pranshulgg.clockmaster.features.tracker.ui.ShortFormScreen
-import com.pranshulgg.clockmaster.features.tracker.ui.TrackerDashboardScreen
 import com.pranshulgg.clockmaster.features.tracker.ui.TrackerRoutes
 import com.pranshulgg.clockmaster.features.tracker.ui.TrackerSettingsScreen
 import com.pranshulgg.clockmaster.helpers.KeepScreenOnEffect
@@ -301,9 +297,6 @@ class MainActivity : ComponentActivity() {
                             navController = navController
                         )
                     }
-                    composable(TrackerRoutes.DASHBOARD) {
-                        TrackerDashboardScreen(navController, trackerViewModel)
-                    }
                     composable(TrackerRoutes.APP_USAGE) {
                         AppUsageScreen(navController, trackerViewModel)
                     }
@@ -324,15 +317,6 @@ class MainActivity : ComponentActivity() {
                     }
                     composable(TrackerRoutes.CONNECTIVITY) {
                         ConnectivityScreen(navController, trackerViewModel)
-                    }
-                    composable(TrackerRoutes.PERMISSIONS) {
-                        PermissionsScreen(navController, trackerViewModel)
-                    }
-                    composable(TrackerRoutes.PRIVACY) {
-                        PrivacyScreen(navController, trackerViewModel)
-                    }
-                    composable(TrackerRoutes.PROTECTION) {
-                        DeletionProtectionScreen(navController, trackerViewModel)
                     }
                     composable(TrackerRoutes.SETTINGS) {
                         TrackerSettingsScreen(navController, trackerViewModel)
