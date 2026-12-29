@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crisp white minute hand matching launcher icon, pointing to 12 o'clock -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M52.8,57.0 L52.8,27.7 A1.2,1.2 0 0,1 55.2,27.7 L55.2,57.0 A1.2,1.2 0 0,1 52.8,57.0 Z" />
+
+    <!-- Center pivot cap -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,51.2 A2.8,2.8 0,1 1 53.9,51.2 Z" />
+    <path
+        android:fillColor="#FF16181D"
+        android:pathData="M54,52.8 A1.2,1.2 0,1 1 53.9,52.8 Z" />
+</vector>

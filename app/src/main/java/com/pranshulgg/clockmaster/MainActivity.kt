@@ -1,9 +1,15 @@
 package com.pranshulgg.clockmaster
 
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import java.util.Calendar
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -86,6 +92,7 @@ class MainActivity : ComponentActivity() {
             else R.style.Theme_ClockMaster_LightLaunch
         )
         super.onCreate(savedInstanceState)
+        HourIconManager.syncIconAndSchedule(applicationContext)
         enableEdgeToEdge()
         setContent {
             KeepScreenOnEffect(PreferencesHelper.getBool("keepScreenOn") ?: false)
@@ -323,6 +330,87 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        HourIconManager.syncIconAndSchedule(applicationContext)
+    }
+
+    class HourIconReceiver : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            HourIconManager.syncIconAndSchedule(context.applicationContext)
+        }
+    }
+
+    object HourIconManager {
+        private const val ACTION_UPDATE_HOUR_ICON =
+            "com.pranshulgg.clockmaster.ACTION_UPDATE_HOUR_ICON"
+        private const val REQUEST_CODE = 7012
+
+        fun currentHour12(calendar: Calendar = Calendar.getInstance()): Int {
+            val h = calendar.get(Calendar.HOUR)
+            return if (h == 0) 12 else h
+        }
+
+        fun syncIconAndSchedule(context: Context) {
+            updateLauncherIcon(context)
+            scheduleNextHourInexact(context)
+        }
+
+        fun updateLauncherIcon(context: Context) {
+            val targetHour = currentHour12()
+            val pm = context.packageManager
+            val targetClass = "com.pranshulgg.clockmaster.ClockIcon$targetHour"
+            val targetComponent = ComponentName(context, targetClass)
+
+            val alreadyEnabled = pm.getComponentEnabledSetting(targetComponent) ==
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
+            // Enable target alias first so launcher never sees zero active aliases.
+            if (!alreadyEnabled) {
+                pm.setComponentEnabledSetting(
+                    targetComponent,
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+
+            for (h in 1..12) {
+                if (h == targetHour) continue
+                val other = ComponentName(context, "com.pranshulgg.clockmaster.ClockIcon$h")
+                if (pm.getComponentEnabledSetting(other) !=
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                ) {
+                    pm.setComponentEnabledSetting(
+                        other,
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
+            }
+        }
+
+        private fun scheduleNextHourInexact(context: Context) {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val nextHour = Calendar.getInstance().apply {
+                add(Calendar.HOUR_OF_DAY, 1)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+
+            val intent = Intent(context, HourIconReceiver::class.java).apply {
+                action = ACTION_UPDATE_HOUR_ICON
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            am.set(AlarmManager.RTC, nextHour, pendingIntent)
         }
     }
 

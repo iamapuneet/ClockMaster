@@ -153,32 +153,34 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch {
-            repo.initialize()
+            runCatching { repo.initialize() }
             refreshHardware()
         }
     }
 
     fun refreshHardware() {
         viewModelScope.launch {
-            val perms = permissionManager.snapshot()
-            val sensorSnap = runCatching { repo.captureSensorSnapshot() }.getOrDefault(emptyMap())
-            _liveHardware.value = LiveHardwareState(
-                isOnline = repo.isNetworkAvailable(),
-                syncServiceRunning = TrackerSyncService.isRunning,
-                vpnRunning = NetworkApiVpnService.isRunning,
-                permissions = perms,
-                deviceInfo = repo.getDeviceInfo(),
-                batteryInfo = repo.getBatteryInfo(),
-                sensorSnapshot = sensorSnap,
-                availableSensors = repo.getAvailableSensors(),
-                sensorHistory = repo.getSensorHistory(),
-                connectivitySnapshot = repo.captureConnectivitySnapshot(),
-                connectivityHistory = repo.getConnectivityHistory(),
-                vpnRequests = repo.getVpnRequests(),
-                shortFormSummary = repo.getShortFormSummary(),
-                notifications = repo.getRecentNotifications(),
-                phoneDataSummary = repo.getPhoneDataSummary()
-            )
+            runCatching {
+                val perms = permissionManager.snapshot()
+                val sensorSnap = runCatching { repo.captureSensorSnapshot() }.getOrDefault(emptyMap())
+                _liveHardware.value = LiveHardwareState(
+                    isOnline = runCatching { repo.isNetworkAvailable() }.getOrDefault(true),
+                    syncServiceRunning = TrackerSyncService.isRunning,
+                    vpnRunning = NetworkApiVpnService.isRunning,
+                    permissions = perms,
+                    deviceInfo = runCatching { repo.getDeviceInfo() }.getOrDefault(emptyMap()),
+                    batteryInfo = runCatching { repo.getBatteryInfo() }.getOrDefault(emptyMap()),
+                    sensorSnapshot = sensorSnap,
+                    availableSensors = runCatching { repo.getAvailableSensors() }.getOrDefault(emptyList()),
+                    sensorHistory = runCatching { repo.getSensorHistory() }.getOrDefault(emptyList()),
+                    connectivitySnapshot = runCatching { repo.captureConnectivitySnapshot() }.getOrDefault(emptyMap()),
+                    connectivityHistory = runCatching { repo.getConnectivityHistory() }.getOrDefault(emptyList()),
+                    vpnRequests = runCatching { repo.getVpnRequests() }.getOrDefault(emptyList()),
+                    shortFormSummary = runCatching { repo.getShortFormSummary() }.getOrDefault(emptyMap()),
+                    notifications = runCatching { repo.getRecentNotifications() }.getOrDefault(emptyList()),
+                    phoneDataSummary = runCatching { repo.getPhoneDataSummary() }.getOrDefault(emptyMap())
+                )
+            }
         }
     }
 

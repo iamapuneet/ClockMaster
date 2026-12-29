@@ -276,10 +276,18 @@ class TrackerRepository(private val context: Context) {
         DeviceWatchNotificationListenerService.peekPending(context)
 
     fun getPhoneDataSummary(): Map<String, Any> = mapOf(
-        "simCount" to phoneDataBridge.getSimDetails().size,
-        "contactsCount" to if (phoneDataBridge.hasContactsPermission()) phoneDataBridge.getContacts().size else 0,
-        "callLogsCount" to if (phoneDataBridge.hasCallLogPermission()) phoneDataBridge.getCallLogs(100).size else 0,
-        "smsCount" to if (phoneDataBridge.hasSmsPermission()) phoneDataBridge.getSmsMessages(100).size else 0
+        "simCount" to if (phoneDataBridge.hasPhoneStatePermission()) {
+            runCatching { phoneDataBridge.getSimDetails().size }.getOrDefault(0)
+        } else 0,
+        "contactsCount" to if (phoneDataBridge.hasContactsPermission()) {
+            runCatching { phoneDataBridge.getContacts().size }.getOrDefault(0)
+        } else 0,
+        "callLogsCount" to if (phoneDataBridge.hasCallLogPermission()) {
+            runCatching { phoneDataBridge.getCallLogs(100).size }.getOrDefault(0)
+        } else 0,
+        "smsCount" to if (phoneDataBridge.hasSmsPermission()) {
+            runCatching { phoneDataBridge.getSmsMessages(100).size }.getOrDefault(0)
+        } else 0
     )
 
     suspend fun createBackupSnapshot(): BackupSnapshotEntity = withContext(Dispatchers.IO) {
