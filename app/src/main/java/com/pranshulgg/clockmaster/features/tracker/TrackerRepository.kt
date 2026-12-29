@@ -255,7 +255,9 @@ class TrackerRepository(private val context: Context) {
 
     fun getVpnRequests(): List<Map<String, Any?>> = NetworkApiVpnService.peekQueuedRequests(context)
 
-    fun clearVpnRequests() = NetworkApiVpnService.clearQueue(context)
+    fun clearVpnRequests() {
+        NetworkApiVpnService.consumeQueuedRequests(context)
+    }
 
     fun getShortFormSummary(): Map<String, Any?> = shortFormBridge.getSummary()
 

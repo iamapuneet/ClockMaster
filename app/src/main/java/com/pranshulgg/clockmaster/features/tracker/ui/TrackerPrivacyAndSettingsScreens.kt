@@ -71,7 +71,7 @@ fun PermissionsScreen(
         viewModel.refreshHardware()
     }
 
-    val items = listOf(
+    val items: List<Triple<String, Boolean, () -> Unit>> = listOf(
         Triple("Usage Access (App & Browser stats)", perms.usageAccess) {
             viewModel.permissionManager.openUsageAccessSettings(); Unit
         },
@@ -81,6 +81,7 @@ fun PermissionsScreen(
             } else {
                 viewModel.permissionManager.openNotificationSettings()
             }
+            Unit
         },
         Triple("Battery Unrestricted (${state.oemGuidance.oemName})", perms.batteryOptimizationExempt) {
             viewModel.permissionManager.openBatteryOptimizationSettings(); Unit
@@ -98,6 +99,7 @@ fun PermissionsScreen(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 runtimeLauncher.launch(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION))
             }
+            Unit
         },
         Triple("Location (Diagnostics)", perms.location) {
             runtimeLauncher.launch(
@@ -106,6 +108,7 @@ fun PermissionsScreen(
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 )
             )
+            Unit
         },
         Triple("Phone, Contacts, Call Log & SMS", perms.phoneState && perms.contacts && perms.callLog && perms.sms) {
             runtimeLauncher.launch(
@@ -116,9 +119,11 @@ fun PermissionsScreen(
                     Manifest.permission.READ_SMS
                 )
             )
+            Unit
         },
         Triple("Device Admin Guard", perms.deviceAdminActive) {
             adminLauncher.launch(viewModel.permissionManager.buildDeviceAdminIntent())
+            Unit
         }
     )
 
