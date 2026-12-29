@@ -1,5 +1,6 @@
 package com.pranshulgg.clockmaster.screens.setting_screens
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -23,10 +24,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.pranshulgg.clockmaster.R
 import com.pranshulgg.clockmaster.helpers.PreferencesHelper
+import com.pranshulgg.clockmaster.home_widgets.LiveClockIconWidgetProvider
 import com.pranshulgg.clockmaster.ui.components.SettingSection
 import com.pranshulgg.clockmaster.ui.components.SettingTile
 import com.pranshulgg.clockmaster.ui.components.SettingsTileIcon
@@ -41,6 +44,7 @@ fun ClockSettings(
     navController: NavController,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val context = LocalContext.current
 
     var is24hrFormat by remember {
         mutableStateOf(
@@ -137,6 +141,26 @@ fun ClockSettings(
                     )
 
 
+                )
+                Spacer(Modifier.height(10.dp))
+                SettingSection(
+                    title = "Home screen",
+                    tiles = listOf(
+                        SettingTile.ActionTile(
+                            leading = { SettingsTileIcon(R.drawable.nest_clock_farsight_analog_filled) },
+                            title = "Add live clock to home screen",
+                            description = "A clock icon that shows the current time. Tap it to open the app",
+                            onClick = {
+                                if (!LiveClockIconWidgetProvider.requestPin(context)) {
+                                    Toast.makeText(
+                                        context,
+                                        "Long-press the home screen, open Widgets and add Live clock icon",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        ),
+                    )
                 )
                 Spacer(Modifier.height(10.dp))
                 SettingSection(
